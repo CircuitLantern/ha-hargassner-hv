@@ -78,6 +78,14 @@ report does not identify each action, physical response, expiry, or reboot
 outcome. The reporting controller model must be established rather than inferred
 from the integration name.
 
+There is also a [limited numeric write record from 2026-11-09](parameter-setter.md#live-validation--2026-11-09):
+parameter `4` was changed **20.5 → 21.0 → 20.5 °C** through the standalone setter,
+with matching POST responses and separate GETs. The unit had previously reported
+3.4.0; identity/version was not re-read during that run. No physical response,
+independent mode measurement, or reboot persistence was observed. Preserve this
+as evidence of immediate storage/read-back for one setting, not validation of
+the numeric class or the installed HA action path.
+
 DEVELOPER and PLUMBER catalog levels are part of the reviewer's concern about
 the scope of exposed controls. They are not permission grants or proof of
 safety. Renaming controls, hiding their level, strengthening the warning, or
@@ -88,23 +96,26 @@ the [SDK reference](library.md), and the [channel guide](channel-guide.md).
 Reported operating modes and regulation states are useful supporting telemetry,
 but are not themselves proof of pump operation or delivered heat.
 
-## Decision needed: validate, reduce scope, or combine both
+## Decision: retain writes backed by recorded validation
 
-### Path A — retain writes backed by recorded validation
+The maintainer has selected **Path A: retain writes and collect recorded
+validation**. The development objective is to substantiate the existing write
+support across all four classes, not to prepare a read-only release or remove
+controls by default. Scope reduction is no longer the selected remediation path.
 
-Collect and publish a sanitized evidence record per class and per supported
-operation. Retain only the scope the records justify. A successful permanent
-comfort command does not validate all six mode codes; a room target edit does
-not validate a DHW target or a heating curve. Validation may be narrowed by
-parameter, operation, circuit profile, or firmware rather than declaring an
-entire class universally verified.
+Collect and publish a sanitized evidence record per class and supported operation.
+A successful permanent comfort command does not validate all six mode codes;
+a room target edit does not validate a DHW target or a heating curve. Plan
+coverage for the existing capabilities, identifying applicable circuits/profiles
+and the controller model/firmware scope each record actually supports.
 
-### Path B — release a narrower control surface
-
-If adequate evidence cannot be obtained before the next submission, remove or
-deny unverified writes in the release. With the currently recorded evidence,
-**no class should be marked fully hardware-validated**. A read-only release is
-the conservative fallback if no individual write can be substantiated.
+This decision is an objective, not a validation result. With the currently
+recorded evidence, **no class should be marked fully hardware-validated**.
+Missing or inconclusive evidence remains a release/re-review blocker for the
+affected intended capability. Obtain further observations or seek targeted
+reviewer clarification; do not silently convert this plan to a narrower or
+read-only release. Any necessary scope change requires a separate maintainer
+decision, and unverified writes must not be presented as verified.
 
 Default-off is not the same as unsupported: an unverified write that a user can
 enable remains a shipped capability. A cosmetic UI change or hidden option is
@@ -117,12 +128,14 @@ may remain in the separately usable SDK is not explicitly decided in the review;
 ask the reviewer if proposing that distinction rather than assuming it resolves
 the objection. Preserve the single-source packaging design.
 
-### Recommended approach
+### Selected execution approach
 
-Use a hybrid if safe, authorized observations can establish a small useful
-subset: retain that subset, deny the rest, and expand in later evidence-backed
-releases. Do not delay a safe read-only release merely to exercise risky settings,
-and do not test hardware solely to satisfy a publication deadline.
+Use supervised HA actions, a repository-owned read-only recorder, and controller
+and physical corroboration. Collect evidence incrementally, starting with safe,
+observable operations before progressing through the full intended matrix.
+The first batch is a sequencing choice, not a decision to exclude other writes.
+Do not force unsafe conditions or test hardware solely to satisfy a publication
+deadline; defer blocked observations and keep their release gates unresolved.
 
 ## Per-class work and suggested observations
 
@@ -138,9 +151,10 @@ before live writes. Never force unsafe operating conditions to complete a matrix
 | Heating curves: radiator/underfloor slopes (`A2`, `A2a`, `A12`, `A12a`, `A62`, `A62a`) | Identify the actual circuit profile, applicable slope, bounds, old/new values, controller UI agreement, and effect on calculated/requested flow temperature and regulation under recorded conditions. Record persistence where applicable. | Radiator and underfloor profiles are not interchangeable. Keep installer limits and unrelated curve/profile settings unchanged; do not bypass cross-setting checks. |
 | Comfort programs: mapped daily and weekly heating-circuit schedules | Record controller-local date/time, active program selection, full before/after windows, UI agreement, and transitions into/out of comfort under automatic operation. Verify the variants actually retained, and record persistence where applicable. | Full-window replacement is not a patch. Stored windows alone do not prove that the active program uses them. Do not change global scheduling or clocks implicitly. |
 
-For any untested operation, record **not verified** and either exclude it from
-the supported write surface or obtain further evidence. Do not fill gaps with
-expected firmware behavior presented as an observation.
+For any untested operation, record **not verified** and plan further evidence.
+If validation cannot be completed safely, escalate the unresolved scope to the
+maintainer and, where appropriate, the reviewer before release. Do not fill gaps
+with expected firmware behavior presented as an observation.
 
 ## Suggested public evidence record
 
@@ -151,10 +165,15 @@ Write class / parameter / operation:
 Controller model:
 Controller-reported firmware:
 Integration / SDK version or source commit:
+HA Core version / installed artifact:
 Observation date:
+Procedure / recorder version / private run reference:
 Relevant setup: circuit/profile, emitters, room feedback, DHW applicability:
 Preconditions: mode, active program, demand, relevant temperatures:
+Claim and predefined pass/fail/inconclusive criteria:
+HA action / entity or service / arguments / permission:
 Explicitly authorized action: previous value -> requested value:
+Action result, including any uncertain outcome:
 Controller UI and protocol read-back:
 Runtime mode/regulation observations:
 Physical observations and observation interval:
@@ -176,6 +195,165 @@ to evaluate support. Do not attach credentials, MAC/serial numbers, addresses,
 raw installation captures, vendor firmware/manual files, or generated
 decompilation. Any screenshots or excerpts need a privacy and rights review.
 
+## Development plan: collect evidence through the installed integration
+
+### Architecture and evidence contract
+
+Use three complementary components:
+
+1. **Supervised actions through HA.** Exercise the installed climate, number,
+   select, or program action: **HA → integration → bundled SDK → boiler**.
+   The UI and Home Assistant MCP are alternative interfaces to this same path;
+   MCP does not make an observation stronger by itself. Confirm the selected
+   interface can invoke the required action and return the necessary state before
+   relying on it. Each write requires explicit operator approval; do not let an
+   agent autonomously cycle through a test matrix.
+2. **A repository-owned, read-only recorder.** Capture a bounded, timestamped
+   timeline and structured operator observations around those actions. This
+   makes evidence reproducible without turning ordinary tests into hardware
+   write automation.
+3. **Controller and physical corroboration.** Compare the controller UI, runtime
+   behavior, and appropriate operator observations or existing independent
+   measurements. A successful HA service, changed entity state, and matching
+   stored parameter alone repeat the evidence the reviewer found insufficient.
+
+Direct SDK/setter runs remain useful for protocol diagnosis, but are not the sole
+acceptance evidence for an HA feature. Separate three outcomes in every record:
+**value stored**, **controller selected/used it**, and **operational consequence
+observed**. Record the source of each observation; HA state and SDK read-back
+derived from the same controller are not independent physical measurements.
+
+All paths and artifacts below are **proposed development deliverables**, not
+existing tooling or completed validation. No new live run is authorized here.
+
+### Phase 1 — define claims and approve procedures
+
+- [ ] Add `docs/write-validation.md` containing an operation-level capability
+  matrix, procedure definitions, and eventual sanitized evidence summaries.
+  Inventory all 26 parameter names, the six mode IDs for each applicable circuit,
+  and every HA entry point. Group summaries by the reviewer's four write classes,
+  while keeping shutdown thresholds distinct from room/DHW targets.
+- [ ] Select a small first validation batch based on the actual installation
+  and safe observation opportunities. Circuit 1 permanent comfort/reduced modes
+  and their room targets are possible candidates, **not pre-approved writes**.
+  Schedule later batches for other circuits, one-time modes, DHW, curves,
+  thresholds, and program variants. Mark untested operations pending validation,
+  not excluded by default. Identify missing installations/profiles or conditions
+  and how their evidence will be obtained without unsafe configuration changes.
+- [ ] Give each operation a procedure ID, exact claim, required conditions,
+  authorized transition, relevant observations, bounded observation interval,
+  and pass/fail/inconclusive criteria defined before execution. Document how
+  changing demand, weather, other clients, or missing room feedback could confound
+  the result. A lack of demand may make the run inconclusive, not a pass.
+- [ ] Verify controller model and reported firmware at the beginning; identify
+  HA Core, integration/SDK versions, source commit, and installed artifact.
+  Testing a development build must not be described as testing the released tag.
+- [ ] Decide which lifecycle observations are material to each claim. One-time
+  behavior needs its actual controller-owned return condition and target
+  persistence; schedules need relevant boundary crossings. Restart persistence
+  is not a universal mandatory test in the review. Observe it where relevant and
+  safely authorized, or record the limitation and narrow support/seek clarification.
+
+**Exit criterion:** the operator has reviewed a finite procedure for each
+candidate operation; expected semantics are clearly separated from observations.
+
+### Phase 2 — implement and offline-test the recorder
+
+- [ ] Implement `tools/record_write_evidence.py` as a read-only observer, separate
+  from ordinary pytest discovery and CI hardware execution. Use the existing
+  project conventions; do not add a second setter or duplicate SDK protocol logic.
+- [ ] Require explicit HA connection/target configuration and procedure selection;
+  provide no default boiler host or automatic discovery. Keep credentials out of
+  command-line arguments, logs, and generated records. Bound sampling interval,
+  request timeouts, duration, and output size; fail clearly when required inputs
+  or observations are unavailable.
+- [ ] Collect allowlisted relevant HA states/attributes, stored values available
+  through HA, mode/regulation channels, measured/calculated temperatures, and
+  controller-local time where needed. Distinguish unavailable, stale, unchanged,
+  and freshly observed data; polling the same cached HA state is not a fresh
+  device measurement. Use UTC event times plus elapsed time for ordering, and
+  record gaps rather than interpolate missing evidence.
+- [ ] Prefer existing HA polling instead of opening a competing boiler client.
+  If a procedure genuinely needs separate SDK reads, use only documented read
+  routes, serialize and rate-limit access, and assess session interference first.
+  Do not assume multiple authenticated clients are harmless.
+- [ ] Support timestamped manual entries for controller UI and physical
+  observations, action approval/execution, unexpected effects, and concurrent
+  changes. Store exact action arguments and results without automatically invoking
+  writes. Treat an MCP/UI success response as an action result, not a hardware pass.
+- [ ] Generate a private allowlisted structured record and a public Markdown
+  summary candidate. Keep private output outside tracked/release content; redact
+  addresses, entity/device identifiers, credentials, MAC/serial/system IDs, and
+  identifying installation details. Require human privacy review before publishing.
+- [ ] Add `tests/test_record_write_evidence.py` with synthetic HA responses and
+  clocks. Test ordering, stale/unavailable observations, bounded operation,
+  interruption, manual annotations, outcome classification, and redaction.
+  Assert that the recorder cannot invoke HA control services or boiler writes,
+  and that tests contact no real HA instance or boiler.
+
+**Exit criterion:** offline tests establish recorder behavior and privacy
+properties; a read-only rehearsal against an explicitly authorized HA instance
+shows the required observations are actually available. Rehearsal is not write
+validation.
+
+### Phase 3 — perform supervised observations
+
+- [ ] After separate authorization, install the identified candidate artifact,
+  enable only the required permission, and record a baseline with enough context
+  to interpret the operation. Do not alter unrelated boiler configuration to
+  create favorable conditions.
+- [ ] Execute one approved transition through the actual HA entity/service, via
+  UI or MCP. Record its result and corroborate it using the per-class observations
+  above. Preserve the distinction between calculated targets and measured values.
+- [ ] Observe applicable expiry or schedule boundaries naturally. Do not accelerate
+  tests by changing the controller clock, implement HA replacement expiry logic,
+  disable protections, or force unsafe demand. Do not reboot a running boiler
+  merely to complete the matrix.
+- [ ] Stop on unexpected effects, conflicting changes, or uncertain write outcomes.
+  Never automatically retry the write or roll back. Any restoration is a new,
+  separately approved action after inspecting current state, not `finally` cleanup.
+  Record aborted and inconclusive runs as well as successful ones.
+- [ ] Repeat observations when needed to distinguish behavior from coincidence
+  or changing demand. There is no reviewer-prescribed run count or duration;
+  explain what the observations justify instead of implying universal safety.
+
+**Exit criterion:** each intended operation has a reviewed record with actual
+outcomes, model/firmware scope, confounders, and lifecycle limitations. Missing
+material observations keep that operation's release gate open: gather further
+evidence or seek targeted reviewer clarification. Any proposed exclusion needs
+a separate maintainer scope decision.
+
+### Phase 4 — turn evidence into released capabilities
+
+- [ ] Review each record and mark its operation **validated**, **pending**,
+  **inconclusive**, or **failed** in the matrix. Include all four classes and
+  account for the entire intended write surface. No successful room-target test validates DHW, another circuit,
+  every mode code, or another firmware automatically.
+- [ ] Resolve pending, inconclusive, and failed outcomes through further safe
+  observations, any necessary code fixes and revalidation, or targeted reviewer
+  clarification. If evidence requires a scope change, obtain a separate maintainer
+  decision and implement/test the resulting restrictions. A parameter-name allowlist
+  alone cannot represent a subset of mode IDs; audit options, select choices,
+  climate HVAC/preset/turn-on mappings, target editing, program actions, and direct
+  SDK/CLI access. A denied operation must remain denied even with old opt-ins.
+- [ ] Decide whether model/firmware scope is enforced at runtime or documented
+  only. Do not claim a compatibility gate that does not exist; seek clarification
+  if unsupported firmware or SDK-only experimental writes remain callable.
+- [ ] Preserve the existing offline SDK/HA suites. Add regression coverage for
+  capability restrictions and the recorder, including zero parameter POSTs for
+  denied operations. Only after manual characterization should selected procedures
+  become opt-in live acceptance tests; never run unattended settings cycles in CI.
+- [ ] Publish reviewed sanitized evidence, align user documentation, and test
+  installation/upgrade of the final artifact with stable entity identities.
+  If code affecting a tested operation changes materially, reassess its evidence;
+  do not assume observations transfer unchanged to the new artifact.
+
+**Exit criterion:** the artifact's callable write surface matches the evidence
+matrix, all intended retained operations meet the evidence contract, and software
+validation passes. Existing configurations cannot bypass any separately approved
+restrictions. Unresolved material evidence blocks release/re-review; a read-only
+or reduced-scope release is not an automatic fallback under the selected plan.
+
 ## Implementation and documentation follow-through
 
 1. **Inventory every write path.** Map options selections, climate modes/presets
@@ -185,7 +363,9 @@ decompilation. Any screenshots or excerpts need a privacy and rights review.
 2. **Create an evidence-to-capability matrix.** For each operation, identify its
    record, model/firmware scope, outcome, and retain/deny decision. Leave missing
    evidence explicit. Do not claim automatic firmware enforcement if none exists.
-3. **Enforce any reduction.** Reject excluded writes before POST, including
+3. **Enforce any separately approved scope change.** Retention is the selected
+   objective; do not remove controls merely because their validation batch is
+   still pending. If a scope change is approved, reject excluded writes before POST, including
    callers with old opt-ins. Remove unsupported selections/actions or make them
    clearly unavailable. Decide and test existing-config migration without changing
    actual boiler settings. Preserve entity identity and read-only diagnostics.
@@ -207,15 +387,19 @@ decompilation. Any screenshots or excerpts need a privacy and rights review.
    These remain software evidence, not new hardware-validation claims.
 
 The currently released integration version is **0.4.0**, and the standalone SDK
-version is **0.1.0**. Choose new versions deliberately after the scope decision;
+version is **0.1.0**. Choose new versions deliberately once validation and any
+necessary implementation changes are resolved;
 do not assume a particular next version or confuse local source changes with
 the contents of the published tag.
 
 ## Release and reviewer follow-up checklist
 
-- [ ] Decide which path/subset to ship; identify every unverified write.
-- [ ] Obtain explicitly authorized evidence for each retained operation, or deny it.
-- [ ] Implement and test any scope reduction, including existing configurations.
+- [x] Select retention backed by recorded validation as the remediation path.
+- [ ] Inventory the full intended write surface and identify every evidence gap.
+- [ ] Obtain explicitly authorized evidence for each intended retained operation;
+      resolve material gaps before release/re-review.
+- [ ] Implement and test fixes found during validation. Obtain a separate scope
+      decision for any necessary restriction and cover existing configurations.
 - [ ] Publish a sanitized evidence matrix and update all capability/validation text.
 - [ ] Review release artifacts for unsupported controls and private/vendor material.
 - [ ] After explicit authorization, commit/push the changes and publish a new
@@ -230,6 +414,30 @@ A useful response would explain what was changed and link the evidence, rather
 than simply stating “tested” or repeating the opt-in safeguards. If retaining a
 narrow subset or an SDK-only experimental distinction, explain it explicitly so
 the reviewer can evaluate the actual released surface.
+
+### Convincing reviewer-response deliverable
+
+Prepare a short response with real links and observed outcomes, following this
+structure rather than posting a generic “tested” statement:
+
+```text
+New release: <release link>
+Evidence matrix and procedures: <documentation link>
+
+Verified setup: <controller model>, <reported firmware>, <relevant circuit/profile>.
+Retained operations: <exact modes/parameters/program variants>.
+Observed behavior: <storage, controller use, and operational corroboration>.
+Lifecycle observations: <relevant expiry/persistence outcomes and limitations>.
+Excluded operations/classes: <what remains denied and why>.
+Compatibility scope: <tested scope; runtime gating or documented limits>.
+Enforcement and regression coverage: <old opt-ins and all entry points covered>.
+
+The linked release matches this scope. Please review the updated submission.
+```
+
+The response is ready only when its claims are backed by the linked records and
+the released capability surface. This plan can produce the evidence Frenck requested, but
+following it or passing software tests does not itself guarantee acceptance.
 
 Creating this document does **not** authorize live boiler requests, configuration
 changes, deployment, commits, pushes, release publication, or a GitHub reply.
