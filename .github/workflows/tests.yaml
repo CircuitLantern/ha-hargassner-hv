@@ -29,7 +29,7 @@ jobs:
       - run: python -m pip install '.[test]' build 'setuptools>=77' ruff mypy
       - run: python -m pytest -q
       - run: python -m mypy -p hvclient
-      - run: python -m ruff check --target-version py314 custom_components/hargassner_hv tests/ha tests/test_library_licensing.py tests/test_library_distribution.py tests/test_prepare_ha_dist.py tools/prepare_ha_dist.py
+      - run: python -m ruff check --target-version py314 custom_components/hargassner_hv tests/ha tests/test_library_licensing.py tests/test_library_distribution.py tests/test_prepare_ha_dist.py tests/test_record_write_evidence.py tests/test_fingerprint_installation.py tools/prepare_ha_dist.py tools/record_write_evidence.py tools/fingerprint_installation.py
       - run: python -m build --no-isolation
       - run: python tools/prepare_ha_dist.py
 
