@@ -426,6 +426,17 @@ tested, controller-owned expiry, persistence of target edits after expiry,
 physical heating effects, and reboot persistence were not individually reported.
 Opt-in controls have offline coverage and this initial user report, **not
 comprehensive production hardware validation**.
+The [recorded write-validation specification](write-validation.md) inventories
+the intended operations and applies the mandatory
+[show/approve/act/operator-readback/verified-closure procedure](observation-procedure.md)
+to every class and HA route, using a private [run sheet](write-run-sheet.md).
+Subsequent [brief write observations](brief-write-observations.md) include
+operator FR35/cloud mode and cloud-only setting reports, plus verified restoration.
+Historical manual evidence remains separate from the six completed repository-
+recorder sessions; neither establishes comprehensive behavioral validation.
+The [HACS review plan](hacs-review-14417.md) records the retention decision and
+remaining release/re-review gates. Missing thermal, lifecycle and source-time
+evidence is not inferred from those short tests.
 No hardware request, publication, push, or setting change is implied by installing
 the source or running these tests.
 

@@ -109,6 +109,12 @@ unverified. See [validation boundaries](docs/home-assistant.md#testing-and-valid
 | [Development plan](docs/client-development-plan.md) | Architecture, safety rationale, and historical decisions |
 | [Climate plan](docs/climate-development-plan.md) | Mode/preset semantics and acceptance coverage |
 | [Publication checklist](docs/publication.md) | Validation, release, and catalog gates |
+| [Recorded write validation](docs/write-validation.md) | Operation inventory, proposed hardware procedures, evidence criteria, and pending approvals |
+| [Shared observation procedure](docs/observation-procedure.md) | Show current state, approve each test, record actual readback, restore and verify |
+| [Private run-sheet template](docs/write-run-sheet.md) | Reusable single-action card, approval, sourced observations, closure and evidence review |
+| [Evidence recorder](docs/evidence-recorder.md) | Read-only HA observation tooling, private annotations, and offline validation |
+| [Installed artifact verification](docs/installation-verification.md) | Read-only file fingerprints and installed revision reconciliation |
+| [Brief write observations](docs/brief-write-observations.md) | Approved HA mode/target tests, operator display readbacks, restoration and remaining limits |
 
 ## Research tools
 
